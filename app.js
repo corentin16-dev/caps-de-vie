@@ -1,5 +1,5 @@
 // Caps de vie : la page. Les calculs sont dans caps.js (partagé avec le script de notification).
-import * as C from './caps.js?v=7'; // changer le numéro (ici et dans index.html) à chaque mise à jour
+import * as C from './caps.js?v=8'; // changer le numéro (ici et dans index.html) à chaque mise à jour
 
 const DAY = C.DAY, fmt = C.fmt, pad = C.pad;
 const $ = id => document.getElementById(id);
@@ -15,7 +15,7 @@ const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?
 /* ---------- état ---------- */
 let state = { settings: { ...C.DEFAULT_SETTINGS }, people: [] };
 let cfg = ls.get('caps-gh', null);          // {owner, repo, token}
-let sha = null, online = false, syncErr = '', dirty = false, savedAt = null;
+let sha = null, online = false, connecting = false, syncErr = '', dirty = false, savedAt = null;
 const allTypes = C.ALL_TYPES;
 const settings = () => ({ ...C.DEFAULT_SETTINGS, ...state.settings });
 const types = () => settings().types || allTypes;
@@ -58,12 +58,30 @@ function save() {
   dirty = true; clearTimeout(saveT); renderStore();
   saveT = setTimeout(() => { saving = saving.then(() => push()).then(() => { dirty = false; syncErr = ''; savedAt = new Date(); renderStore() }).catch(e => { syncErr = e.message; renderStore() }) }, 500);
 }
-async function connect() {
-  const remote = await pull();
-  if (remote) { state = remote; }
+// Connexion : on reprend la liste de GitHub et on y ajoute les fiches créées sur cet appareil
+// sans connexion (marquées _local), ou toutes celles de l'appareil s'il se connecte pour la première fois.
+// Renvoie le nombre de fiches envoyées.
+async function connect(mergeAll = false) {
+  const local = state.people, remote = await pull();
+  const strip = ({ _local, ...p }) => p;
+  let extra = [];
+  if (remote) {
+    extra = local.filter(p => (mergeAll || p._local) && !remote.people.some(r => r.id === p.id || (norm(r.name) === norm(p.name) && r.birth === p.birth)));
+    state = { ...remote, people: [...remote.people, ...extra.map(strip)] };
+  } else {
+    extra = local; state = { ...state, people: local.map(strip) };
+  }
   online = true;
-  if (!remote) await push();                // premier envoi de la liste locale
+  if (!remote || extra.length) await push();
   ls.set('caps-proches', state.people); ls.set('caps-prefs2', state.settings);
+  return extra.length;
+}
+const norm = s => String(s).trim().toLowerCase();
+function reconnect() {
+  if (!cfg || connecting) return;
+  connecting = true; syncErr = ''; render();
+  connect(false).then(n => { connecting = false; syncErr = ''; fillSettings(); render(); loadRuns(); if (n) flash(n + (n > 1 ? ' fiches ajoutées hors connexion ont été envoyées' : ' fiche ajoutée hors connexion a été envoyée') + ' sur GitHub.') })
+    .catch(e => { connecting = false; syncErr = e.message || 'Connexion impossible.'; render() });
 }
 
 /* ---------- notifications : statut et test ---------- */
@@ -175,10 +193,22 @@ function renderGh() {
 }
 
 function renderStore() {
-  const n = state.people.length, nh = state.people.filter(p => p.hidden).length;
-  $('store').textContent = (n ? (n > 1 ? n + ' personnes, triées par prochain événement' : '1 personne') + (nh ? ', dont ' + nh + (nh > 1 ? ' masquées' : ' masquée') : '') + '. ' : '') +
-    (online ? (syncErr ? 'Pas pu enregistrer sur GitHub : ' + syncErr : dirty ? 'Enregistrement sur GitHub…' : savedAt ? 'Enregistré sur GitHub à ' + savedAt.getHours() + ' h ' + pad(savedAt.getMinutes()) + ', pris en compte par les notifications.' : 'Enregistré sur GitHub, lu chaque matin par le programme de notification.') : 'Enregistré dans ce navigateur seulement.');
-  $('store').classList.toggle('err', !!syncErr);
+  const n = state.people.length, nh = state.people.filter(p => p.hidden).length, el = $('store');
+  const count = n ? (n > 1 ? n + ' personnes, triées par prochain événement' : '1 personne') + (nh ? ', dont ' + nh + (nh > 1 ? ' masquées' : ' masquée') : '') + '. ' : '';
+  el.classList.remove('err', 'warn');
+  if (online) {
+    el.textContent = count + (syncErr ? 'Pas pu enregistrer sur GitHub : ' + syncErr : dirty ? 'Enregistrement sur GitHub…' : savedAt ? 'Enregistré sur GitHub à ' + savedAt.getHours() + ' h ' + pad(savedAt.getMinutes()) + ', pris en compte par les notifications.' : 'Enregistré sur GitHub, lu chaque matin par le programme de notification.');
+    el.classList.toggle('err', !!syncErr);
+  } else if (connecting) {
+    el.textContent = count + 'Connexion à GitHub…';
+  } else {
+    el.classList.add('warn');
+    el.innerHTML = cfg
+      ? '<b>Pas connecté à GitHub.</b> ' + esc(syncErr || 'Connexion impossible.') + ' Ce que tu ajoutes reste sur cet appareil pour l\u2019instant et sera envoyé à la reconnexion. <button type="button" class="mini" id="stRetry">Réessayer</button> <button type="button" class="mini" id="stCo">Connexion</button>'
+      : '<b>Cet appareil n\u2019est pas connecté à GitHub.</b> Ce que tu ajoutes ici reste sur cet appareil et ne déclenche aucune notification. <button type="button" class="mini" id="stCo">Connecter cet appareil</button>';
+    if ($('stRetry')) $('stRetry').onclick = reconnect;
+    $('stCo').onclick = openCx;
+  }
 }
 function render() {
   renderHero(); renderCards(); renderCal(); renderGh(); renderStore();
@@ -201,7 +231,7 @@ $('add').addEventListener('submit', e => {
   e.preventDefault(); const name = $('nName').value.trim(), birth = $('nBirth').value, fete = cleanFete($('nFete').value);
   if (!name || !validDate(birth)) { flash('Vérifie le prénom et la date.'); return }
   if (fete === null) { flash('La fête s\u2019écrit jj/mm, par exemple 13/12.'); return }
-  savePerson({ id: uid(), name, birth, fete, hidden: false }); e.target.reset(); $('nFete').placeholder = 'auto'; $('nName').focus()
+  savePerson({ id: uid(), name, birth, fete, hidden: false, ...(online ? {} : { _local: true }) }); e.target.reset(); $('nFete').placeholder = 'auto'; $('nName').focus()
 });
 let editing = null;
 $('cards').addEventListener('click', e => {
@@ -224,7 +254,7 @@ $('cxf').addEventListener('submit', async e => {
   const prev = cfg;
   cfg = { owner: $('cOwner').value.trim(), repo: $('cRepo').value.trim(), token: $('cToken').value.trim() };
   $('cSave').disabled = true; $('cErr').textContent = 'Connexion…';
-  try { await connect(); ls.set('caps-gh', cfg); syncErr = ''; $('cx').close(); render(); loadRuns(); flash('Connecté : la liste est enregistrée sur GitHub.') }
+  try { const n = await connect(!prev); ls.set('caps-gh', cfg); syncErr = ''; connecting = false; $('cx').close(); fillSettings(); render(); loadRuns(); flash('Connecté : la liste est enregistrée sur GitHub.' + (n ? ' ' + n + (n > 1 ? ' fiches de cet appareil ont été ajoutées.' : ' fiche de cet appareil a été ajoutée.') : '')) }
   catch (err) { cfg = prev; $('cErr').textContent = err.message || 'Connexion impossible.' }
   $('cSave').disabled = false;
 });
@@ -286,14 +316,13 @@ let flashT; function flash(m) { $('msg').textContent = m; clearTimeout(flashT); 
 /* ---------- démarrage ---------- */
 state = { settings: { ...C.DEFAULT_SETTINGS, ...ls.get('caps-prefs2', {}) }, people: ls.get('caps-proches', []) };
 fillSettings(); render();
-if (cfg) {
-  connect().then(() => { syncErr = ''; fillSettings(); render(); loadRuns() }).catch(e => { syncErr = e.message; render() });
-}
+reconnect();
 // À la réouverture de l'onglet (ou au changement de jour), on recalcule et on relit GitHub.
 let lastDay = C.utcDay(C.today());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || $('ed').open || $('cx').open) return;
   if (online && !dirty) pull().then(r => { if (r) { state = r; fillSettings() } render(); loadRuns() }).catch(() => render());
+  else if (cfg && !online) reconnect();
   else render();
 });
 setInterval(() => { const d = C.utcDay(C.today()); if (d !== lastDay) { lastDay = d; render() } }, 60000);
