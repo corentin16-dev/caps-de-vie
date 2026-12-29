@@ -1,5 +1,5 @@
 // Caps de vie : la page. Les calculs sont dans caps.js (partagé avec le script de notification).
-import * as C from './caps.js';
+import * as C from './caps.js?v=3'; // changer le numéro (ici et dans index.html) à chaque mise à jour
 
 const DAY = C.DAY, fmt = C.fmt, pad = C.pad;
 const $ = id => document.getElementById(id);
