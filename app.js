@@ -1,5 +1,5 @@
 // Caps de vie : la page. Les calculs sont dans caps.js (partagé avec le script de notification).
-import * as C from './caps.js?v=3'; // changer le numéro (ici et dans index.html) à chaque mise à jour
+import * as C from './caps.js?v=4'; // changer le numéro (ici et dans index.html) à chaque mise à jour
 
 const DAY = C.DAY, fmt = C.fmt, pad = C.pad;
 const $ = id => document.getElementById(id);
@@ -7,6 +7,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const longD = d => d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const midD = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const shortD = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const MOIS = ['Jan', 'Fév', 'Mars', 'Avr', 'Mai', 'Juin', 'Juill', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
+const cardD = (d, t) => d.getDate() + ' ' + MOIS[d.getMonth()] + (d.getFullYear() !== t.getFullYear() ? ' ' + String(d.getFullYear()).slice(2) : '');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { } } };
 
@@ -139,7 +141,7 @@ function renderCards() {
     const mo = (t.getFullYear() - b.getFullYear()) * 12 + t.getMonth() - b.getMonth() - (t.getDate() < b.getDate() ? 1 : 0);
     return '<article class="card"><div class="nm">' + esc(p.name) + '</div><div class="bd">Né(e) le ' + esc(midD(b)) + ' · ' + (fv ? 'fête le ' + esc(C.feteTxt(fv)) + (p.fete && p.fete !== '-' ? '' : ' (auto)') : 'pas de fête') + '</div>' +
       '<div class="stats"><div><b>' + fmt(d) + '</b><span>jours</span></div><div><b>' + fmt(Math.floor(d / 7)) + '</b><span>semaines</span></div><div><b>' + fmt(mo) + '</b><span>mois</span></div><div><b>' + C.ageAt(p, t) + '</b><span>ans</span></div></div>' +
-      '<ul>' + ev.map(c => '<li><b>' + esc(shortD(c.date)) + (c.date.getFullYear() !== t.getFullYear() ? ' ' + String(c.date.getFullYear()).slice(2).padStart(3, '\u2019') : '') + '</b><span>' + esc(C.capLong(c)) + '</span></li>').join('') + '</ul>' +
+      '<ul>' + ev.map(c => '<li><b>' + esc(cardD(c.date, t)) + '</b><span>' + esc(C.capLong(c)) + '</span></li>').join('') + '</ul>' +
       '<div class="acts"><button class="mini" data-hide="' + esc(p.id) + '" type="button">Masquer</button><button class="mini" data-ed="' + esc(p.id) + '" type="button">Modifier</button><button class="mini" data-rm="' + esc(p.id) + '" type="button">Retirer</button></div></article>'
   }).join('');
 }
