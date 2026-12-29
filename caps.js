@@ -34,7 +34,7 @@ export const TYPES=[
  {k:'years',label:'Anniversaires'},{k:'fete',label:'Fêtes'}
 ];
 export const ALL_TYPES=Object.fromEntries(TYPES.map(t=>[t.k,true]));
-export const DEFAULT_SETTINGS={remCap:2,remYear:7,types:ALL_TYPES,checkHour:9,testDay:1,testHour:10};
+export const DEFAULT_SETTINGS={remCap:2,remYear:7,types:ALL_TYPES,checkHour:10,testDay:1,testHour:11};
 export const DAYS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 const REPS=[];for(let L=2;L<=5;L++)for(let d=1;d<=9;d++)REPS.push(+String(d).repeat(L));
 export const UNIT={days:'jours',weeks:'semaines',months:'mois'};
