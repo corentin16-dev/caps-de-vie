@@ -1,5 +1,5 @@
 // Caps de vie : la page. Les calculs sont dans caps.js (partagé avec le script de notification).
-import * as C from './caps.js?v=4'; // changer le numéro (ici et dans index.html) à chaque mise à jour
+import * as C from './caps.js?v=5'; // changer le numéro (ici et dans index.html) à chaque mise à jour
 
 const DAY = C.DAY, fmt = C.fmt, pad = C.pad;
 const $ = id => document.getElementById(id);
@@ -124,8 +124,8 @@ function renderHero() {
   const list = C.upcoming(vis, allTypes, 40), c = list[0];
   if (!c) { next.innerHTML = '<div class="empty"><div class="big">Aucun cap à venir</div></div>'; tl.innerHTML = ''; return }
   next.innerHTML = '<div class="next"><div class="when">' + relDays(c.date) + '</div><div class="big">' + esc(C.capTitle(c)) + '</div><div class="who">pour ' + esc(c.p.name) + (c.rep ? ' · chiffres répétés' : '') + '</div><div class="date">' + esc(longD(c.date)) + (c.k !== 'years' ? ' · ' + C.ageAt(c.p, c.date) + ' ans' : '') + '</div><div class="dial" id="dial"></div><div class="rem">' + esc(remTxt(c)) + '</div></div>';
-  const draw = () => { const el = $('dial'); if (!el) return; let ms = Math.max(0, c.date - new Date()); const d = Math.floor(ms / DAY); ms -= d * DAY; const h = Math.floor(ms / 36e5); ms -= h * 36e5; const m = Math.floor(ms / 6e4); const s = Math.floor((ms - m * 6e4) / 1e3); el.innerHTML = [[d, 'jours'], [h, 'heures'], [m, 'minutes'], [s, 'secondes']].map(([v, l]) => '<div><b>' + fmt(v) + '</b><span>' + l + '</span></div>').join('') };
-  draw(); tickTimer = setInterval(draw, 1000);
+  const draw = () => { const el = $('dial'); if (!el) return; let ms = Math.max(0, c.date - new Date()); const d = Math.floor(ms / DAY); ms -= d * DAY; const h = Math.floor(ms / 36e5); ms -= h * 36e5; const m = Math.floor(ms / 6e4); el.innerHTML = [[d, 'jours'], [h, 'heures'], [m, 'minutes']].map(([v, l]) => '<div><b>' + fmt(v) + '</b><span>' + l + '</span></div>').join('') };
+  draw(); tickTimer = setInterval(draw, 30000);
   const rows = list.slice(1, showAll ? 21 : 7);
   tl.innerHTML = '<h3>Les suivants</h3>' + (rows.length ? rows.map(rowHtml).join('') + (list.length > 7 ? '<button type="button" class="more" id="more">' + (showAll ? 'Voir moins' : 'Voir les 20 suivants') + '</button>' : '') : '<p class="s">Rien d\u2019autre pour le moment.</p>');
   if ($('more')) $('more').onclick = () => { showAll = !showAll; renderHero() };
