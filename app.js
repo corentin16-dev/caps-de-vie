@@ -13,7 +13,7 @@ const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?
 /* ---------- état ---------- */
 let state = { settings: { ...C.DEFAULT_SETTINGS }, people: [] };
 let cfg = ls.get('caps-gh', null);          // {owner, repo, token}
-let sha = null, online = false, syncErr = '', dirty = false;
+let sha = null, online = false, syncErr = '', dirty = false, savedAt = null;
 const allTypes = C.ALL_TYPES;
 const settings = () => ({ ...C.DEFAULT_SETTINGS, ...state.settings });
 const types = () => settings().types || allTypes;
@@ -53,8 +53,8 @@ let saveT, saving = Promise.resolve();
 function save() {
   ls.set('caps-proches', state.people); ls.set('caps-prefs2', state.settings);   // copie locale, toujours
   if (!online) return;
-  dirty = true; clearTimeout(saveT);
-  saveT = setTimeout(() => { saving = saving.then(() => push()).then(() => { dirty = false; syncErr = ''; renderStore() }).catch(e => { syncErr = e.message; renderStore() }) }, 500);
+  dirty = true; clearTimeout(saveT); renderStore();
+  saveT = setTimeout(() => { saving = saving.then(() => push()).then(() => { dirty = false; syncErr = ''; savedAt = new Date(); renderStore() }).catch(e => { syncErr = e.message; renderStore() }) }, 500);
 }
 async function connect() {
   const remote = await pull();
@@ -175,7 +175,7 @@ function renderGh() {
 function renderStore() {
   const n = state.people.length, nh = state.people.filter(p => p.hidden).length;
   $('store').textContent = (n ? (n > 1 ? n + ' personnes, triées par prochain événement' : '1 personne') + (nh ? ', dont ' + nh + (nh > 1 ? ' masquées' : ' masquée') : '') + '. ' : '') +
-    (online ? (syncErr ? 'Pas pu enregistrer sur GitHub : ' + syncErr : 'Enregistré sur GitHub, lu chaque matin par le programme de notification.') : 'Enregistré dans ce navigateur seulement.');
+    (online ? (syncErr ? 'Pas pu enregistrer sur GitHub : ' + syncErr : dirty ? 'Enregistrement sur GitHub…' : savedAt ? 'Enregistré sur GitHub à ' + savedAt.getHours() + ' h ' + pad(savedAt.getMinutes()) + ', pris en compte par les notifications.' : 'Enregistré sur GitHub, lu chaque matin par le programme de notification.') : 'Enregistré dans ce navigateur seulement.');
   $('store').classList.toggle('err', !!syncErr);
 }
 function render() {
@@ -191,7 +191,7 @@ function setAllHidden(h) { state.people = state.people.map(p => ({ ...p, hidden:
 $('hideAll').onclick = () => setAllHidden(!state.people.every(p => p.hidden));
 
 const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && C.parseD(s) <= C.today() && C.parseD(s).getFullYear() > 1900;
-const cleanFete = s => { s = s.trim(); if (!s) return ''; if (s === '-') return '-'; const m = /^(\d{1,2})[\/.\-\s](\d{1,2})$/.exec(s); if (!m || +m[1] < 1 || +m[1] > 31 || +m[2] < 1 || +m[2] > 12) return null; return pad(+m[1]) + '/' + pad(+m[2]) };
+const cleanFete = s => { s = s.trim(); if (!s) return ''; if (/^[-–—]$/.test(s)) return '-'; const m = /^(\d{1,2})\s*[\/.,:\-\s]\s*(\d{1,2})$/.exec(s) || /^(\d{2})(\d{2})$/.exec(s); if (!m) return null; const d = +m[1], mo = +m[2]; if (mo < 1 || mo > 12 || d < 1 || d > new Date(2000, mo, 0).getDate()) return null; return pad(d) + '/' + pad(mo) };
 const showAuto = (nameEl, feteEl) => { const v = C.feteAuto(nameEl.value); feteEl.placeholder = v ? 'auto : ' + v.slice(0, 2) + '/' + v.slice(2) : 'aucune trouvée' };
 $('nName').addEventListener('input', () => showAuto($('nName'), $('nFete')));
 $('eName').addEventListener('input', () => showAuto($('eName'), $('eFete')));

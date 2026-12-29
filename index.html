@@ -152,10 +152,10 @@ button:disabled{opacity:.6;cursor:progress}
 <form class="add" id="add">
 <div class="f1"><label for="nName">Prénom</label><input id="nName" autocomplete="off" required maxlength="60" placeholder="Prénom ou surnom"></div>
 <div><label for="nBirth">Date de naissance</label><input id="nBirth" type="date" required></div>
-<div><label for="nFete">Fête <small>(jj/mm)</small></label><input id="nFete" inputmode="numeric" maxlength="5" placeholder="auto"></div>
+<div><label for="nFete">Fête <small>(jj/mm)</small></label><input id="nFete" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="5" placeholder="auto"></div>
 <button type="submit">Ajouter</button>
 </form>
-<p class="hint">La fête est trouvée d'après le prénom quand il est dans le calendrier. Tu peux la corriger, ou mettre un tiret (-) pour ne pas la compter.</p>
+<p class="hint">La fête est trouvée d'après le prénom quand il est dans le calendrier. Tu peux la corriger (13/12, 13.12 ou 1312), ou mettre un tiret (-) pour ne pas la compter. Pas de bouton Valider : chaque changement s'enregistre tout seul.</p>
 <div class="cards" id="cards"></div>
 </div>
 </section>
@@ -205,7 +205,7 @@ button:disabled{opacity:.6;cursor:progress}
 <div class="g">
 <div><label for="eName">Prénom</label><input id="eName" required maxlength="60"></div>
 <div><label for="eBirth">Date de naissance</label><input id="eBirth" type="date" required></div>
-<div><label for="eFete">Fête <small>(jj/mm, vide = auto, - = aucune)</small></label><input id="eFete" inputmode="numeric" maxlength="5" placeholder="auto"></div>
+<div><label for="eFete">Fête <small>(jj/mm, vide = auto, - = aucune)</small></label><input id="eFete" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="5" placeholder="auto"></div>
 </div>
 <div class="acts"><button type="submit">Enregistrer</button><button type="button" class="ghost" id="eCancel">Annuler</button></div>
 </form>
